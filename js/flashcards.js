@@ -210,7 +210,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function applyFlashcardsState(state) {
-    if (!state || !Array.isArray(state.rows) || state.rows.length === 0) return false;
+    if (!state || !Array.isArray(state.rows)) return false;
 
     rowsContainer.innerHTML = "";
     state.rows.forEach(card => addRow(card.front || "", card.back || ""));
@@ -340,10 +340,12 @@ document.addEventListener("DOMContentLoaded", () => {
         </span>
 
         <div class="flashcard-preview-content">
-          <strong>${card.front}</strong>
-          <small>${card.back}</small>
+          <strong></strong>
+          <small></small>
         </div>
       `;
+      item.querySelector("strong").textContent = card.front;
+      item.querySelector("small").textContent = card.back;
 
       item.addEventListener("click", () => {
         currentIndex = index;
@@ -508,6 +510,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     renderPreview();
     renderCard();
+    scheduleSave();
   });
 
   nextBtn.addEventListener("click", nextCard);

@@ -32,7 +32,7 @@ body {
   color: var(--text);
   background:
     linear-gradient(rgba(248,250,252,0.92), rgba(248,250,252,0.96)),
-    url('../assets/images/playground-pattern-background.png');
+    url('../assets/images/playground-pattern-background.webp');
   background-size: 900px auto;
 }
 
@@ -586,6 +586,23 @@ a { color: inherit; text-decoration: none; }
 }
 .auth-text-link:hover {
   color: #1d4ed8;
+}
+
+.auth-delete {
+  margin-top: 14px;
+  text-align: center;
+}
+.auth-delete[hidden],
+.auth-delete [hidden] { display: none; }
+.auth-delete p {
+  margin: 10px 0;
+  color: #991b1b;
+}
+.auth-delete-link,
+.auth-delete-link:hover { color: #b91c1c; }
+.auth-delete-btn {
+  background: #b91c1c;
+  color: #fff;
 }
 
 .auth-user-email {
@@ -4276,4 +4293,12 @@ h1 {
 
 .policy-content p {
   max-width: 760px;
+}
+
+.policy-content ul {
+  max-width: 760px;
+  padding-left: 1.4rem;
+  color: var(--muted);
+  font-size: 1.15rem;
+  line-height: 1.6;
 }

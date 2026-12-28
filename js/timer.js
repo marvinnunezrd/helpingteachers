@@ -15,6 +15,7 @@ let remainingSeconds = 300;
 let timerInterval = null;
 let isRunning = false;
 let timerSaveTimer = null;
+let cloudLoaded = false;
 
 function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -63,10 +64,13 @@ function loadLocalTimerSettings() {
 }
 
 async function loadCloudTimerSettings() {
-  if (!window.HelpingTeachersAuth || !window.HelpingTeachersAuth.isSignedIn()) return;
+  if (!window.HelpingTeachersAuth || !window.HelpingTeachersAuth.isSignedIn() || cloudLoaded) return;
+  cloudLoaded = true;
 
   const { data, error } = await window.HelpingTeachersAuth.getToolSetting("timer", "settings");
-  if (!error && data && applyTimerSettings(data)) {
+  // Never replace a countdown the teacher already started.
+  const untouched = !isRunning && remainingSeconds === totalSeconds;
+  if (!error && data && untouched && applyTimerSettings(data)) {
     localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(data));
   }
 }

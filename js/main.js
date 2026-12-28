@@ -1,5 +1,10 @@
 (function () {
   const TEACHER_NAME_KEY = "helpingTeachersTeacherName";
+  const LOCAL_DATA_PREFIX = "helpingTeachers";
+  const FIREBASE_SDK_URL = "https://www.gstatic.com/firebasejs/13.5.1/";
+  const MIN_PASSWORD_LENGTH = 8;
+  // Firebase only lets a teacher delete the account shortly after signing in.
+  const RECENT_SIGN_IN_MS = 4 * 60 * 1000;
 
   const yearEls = document.querySelectorAll("[data-year], #year");
   yearEls.forEach((yearEl) => {
@@ -14,6 +19,11 @@
   const jsBaseUrl = mainScript
     ? new URL(".", mainScript.src).href
     : new URL("./js/", window.location.href).href;
+
+  // Remove the session left by the previous login service (Supabase).
+  Object.keys(localStorage)
+    .filter((key) => key.startsWith("helping-teachers-auth-session"))
+    .forEach((key) => localStorage.removeItem(key));
 
   const sharedAuthState = {
     client: null,
@@ -61,12 +71,10 @@
           modalTitle: "Iniciar sesión",
           modalIntro: "Puedes usar las herramientas sin cuenta. Inicia sesión solo si quieres guardar preferencias, listas o configuraciones.",
           connectedTitle: "Login opcional activo",
-          connectedMessage: "Las herramientas siguen disponibles sin cuenta. Tu sesión solo se usa para guardar y sincronizar cuando tú lo decidas.",
-          pendingTitle: "Login no conectado aún",
-          pendingMessage: "Las herramientas siguen disponibles sin cuenta. Cuando conectes Supabase, este panel permitirá iniciar sesión.",
+          connectedMessage: "Las herramientas siguen disponibles sin cuenta. Con la sesión iniciada, tus listas y configuraciones se guardan en tu cuenta. Al cerrar sesión se borran de este navegador.",
+          pendingTitle: "Login no disponible",
+          pendingMessage: "Las herramientas siguen disponibles sin cuenta. Intenta iniciar sesión más tarde.",
           google: "Continuar con Google",
-          microsoft: "Continuar con Microsoft",
-          comingSoon: "próximamente",
           orDivider: "o",
           tabSignIn: "Iniciar sesión",
           tabSignUp: "Crear cuenta",
@@ -74,21 +82,37 @@
           emailPlaceholder: "tu@email.com",
           passwordLabel: "Contraseña",
           passwordPlaceholder: "Contraseña",
-          passwordNewPlaceholder: "Contraseña (mín. 6 caracteres)",
+          passwordNewPlaceholder: "Contraseña (mín. 8 caracteres)",
           signInButton: "Iniciar sesión",
           signUpButton: "Crear cuenta",
           forgotPassword: "¿Olvidaste tu contraseña?",
           forgotTitle: "Recuperar acceso",
-          forgotHelp: "Ingresa tu correo y te enviamos un enlace para iniciar sesión.",
+          forgotHelp: "Ingresa tu correo y te enviamos un enlace para crear una contraseña nueva.",
           sendLinkButton: "Enviar enlace",
           backToSignIn: "Volver a iniciar sesión",
-          checkEmail: "Revisa tu correo. Te enviamos un enlace para entrar.",
-          checkEmailConfirm: "Revisa tu correo para confirmar tu cuenta. Luego podrás iniciar sesión.",
+          checkEmail: "Si hay una cuenta con ese correo, te enviamos un enlace para crear una contraseña nueva. Revisa también la carpeta de spam.",
+          checkEmailConfirm: "Te enviamos un correo para confirmar tu cuenta. Ábrelo y luego inicia sesión. Revisa también la carpeta de spam.",
+          emailNotVerified: "Falta confirmar tu correo. Te enviamos el enlace otra vez; ábrelo y luego inicia sesión.",
+          emailNotVerifiedWait: "Falta confirmar tu correo. Abre el enlace que ya te enviamos y luego inicia sesión.",
+          deleteAccount: "Eliminar mi cuenta y mis datos",
+          deleteConfirm: "Sí, eliminar todo para siempre",
+          deleteWarning: "Se borrarán tu cuenta y todo lo que guardaste. No se puede deshacer.",
+          deleteNeedsSignIn: "Por seguridad, cierra sesión, vuelve a entrar y elimina la cuenta enseguida.",
+          deleting: "Eliminando...",
+          errors: {
+            invalidCredentials: "El correo o la contraseña no son correctos.",
+            emailInUse: "Ya existe una cuenta con ese correo. Inicia sesión o recupera tu contraseña.",
+            invalidEmail: "Ese correo no es válido.",
+            weakPassword: "Usa una contraseña más larga y difícil de adivinar.",
+            tooManyRequests: "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
+            popupBlocked: "El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e intenta de nuevo.",
+            network: "No hay conexión con el servicio de login. Revisa tu internet e intenta de nuevo.",
+            userDisabled: "Esta cuenta está desactivada."
+          },
           signingIn: "Iniciando sesión...",
           signingUp: "Creando cuenta...",
           sending: "Enviando...",
           error: "No se pudo completar la acción. Intenta de nuevo.",
-          authErrorPrefix: "Error:",
           authLoading: "El login todavía está cargando. Intenta de nuevo en unos segundos.",
           requestTimeout: "El servicio de login no respondió. Revisa tu internet e intenta de nuevo.",
           close: "Cerrar",
@@ -111,12 +135,10 @@
           modalTitle: "Sign in",
           modalIntro: "You can use the tools without an account. Sign in only if you want to save preferences, lists, schedules, or tool settings.",
           connectedTitle: "Optional login is active",
-          connectedMessage: "Tools remain available without an account. Your session is only used to save and sync when you choose to.",
-          pendingTitle: "Login not connected yet",
-          pendingMessage: "Tools remain available without an account. Once Supabase is connected, teachers can sign in to save data.",
+          connectedMessage: "Tools remain available without an account. While you are signed in, your lists and settings are saved to your account. Signing out removes them from this browser.",
+          pendingTitle: "Login not available",
+          pendingMessage: "Tools remain available without an account. Please try signing in later.",
           google: "Continue with Google",
-          microsoft: "Continue with Microsoft",
-          comingSoon: "coming soon",
           orDivider: "or",
           tabSignIn: "Sign in",
           tabSignUp: "Create account",
@@ -124,21 +146,37 @@
           emailPlaceholder: "you@email.com",
           passwordLabel: "Password",
           passwordPlaceholder: "Password",
-          passwordNewPlaceholder: "Password (min. 6 characters)",
+          passwordNewPlaceholder: "Password (min. 8 characters)",
           signInButton: "Sign in",
           signUpButton: "Create account",
           forgotPassword: "Forgot password?",
           forgotTitle: "Reset password",
-          forgotHelp: "Enter your email and we'll send you a sign-in link.",
+          forgotHelp: "Enter your email and we'll send you a link to create a new password.",
           sendLinkButton: "Send link",
           backToSignIn: "Back to sign in",
-          checkEmail: "Check your email — we sent you a sign-in link.",
-          checkEmailConfirm: "Check your email to confirm your account. Then you can sign in.",
+          checkEmail: "If there is an account with that email, we sent a link to create a new password. Check your spam folder too.",
+          checkEmailConfirm: "We sent you an email to confirm your account. Open it, then sign in. Check your spam folder too.",
+          emailNotVerified: "Your email is not confirmed yet. We sent the link again; open it, then sign in.",
+          emailNotVerifiedWait: "Your email is not confirmed yet. Open the link we already sent you, then sign in.",
+          deleteAccount: "Delete my account and data",
+          deleteConfirm: "Yes, delete everything forever",
+          deleteWarning: "This deletes your account and everything you saved. It cannot be undone.",
+          deleteNeedsSignIn: "For security, sign out, sign in again, and delete the account right away.",
+          deleting: "Deleting...",
+          errors: {
+            invalidCredentials: "The email or password is not correct.",
+            emailInUse: "There is already an account with that email. Sign in or reset your password.",
+            invalidEmail: "That email is not valid.",
+            weakPassword: "Use a longer password that is harder to guess.",
+            tooManyRequests: "Too many attempts. Wait a few minutes and try again.",
+            popupBlocked: "The browser blocked the Google window. Allow pop-ups and try again.",
+            network: "We could not reach the login service. Check your internet and try again.",
+            userDisabled: "This account is disabled."
+          },
           signingIn: "Signing in...",
           signingUp: "Creating account...",
           sending: "Sending...",
           error: "Something went wrong. Please try again.",
-          authErrorPrefix: "Error:",
           authLoading: "Login is still loading. Try again in a few seconds.",
           requestTimeout: "The login service did not respond. Check your internet and try again.",
           close: "Close",
@@ -211,39 +249,32 @@
       return;
     }
 
-    loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2")
-      .then(() => {
-        authState.client = window.supabase.createClient(
-          config.supabaseUrl,
-          config.supabaseAnonKey,
-          {
-            auth: {
-              storageKey: "helping-teachers-auth-session",
-              persistSession: true,
-              autoRefreshToken: true,
-              detectSessionInUrl: true,
-              flowType: "pkce"
-            }
-          }
-        );
-        return authState.client.auth.getSession();
-      })
-      .then(async ({ data }) => {
-        authState.loading = false;
-        authState.session = data.session;
-        await loadTeacherProfile(authState);
-        updateAuthButton(trigger, authState.session);
+    loadFirebaseClient(config)
+      .then((client) => {
+        authState.client = client;
+        client.auth.languageCode = isSpanishPage() ? "es" : "en";
 
-        authState.client.auth.onAuthStateChange(async (_event, session) => {
+        client.authApi.onAuthStateChanged(client.auth, async (user) => {
+          const previousUserId = authState.session ? authState.session.user.id : null;
+          const session = createSession(user);
+
+          // Signing out (here or in another tab) must not leave a teacher's
+          // lists on a shared computer, so clear them and start clean.
+          if (previousUserId && (!session || session.user.id !== previousUserId)) {
+            clearLocalTeacherData();
+            window.location.reload();
+            return;
+          }
+
           authState.session = session;
+          authState.loading = false;
           await loadTeacherProfile(authState);
+          if (authState.session !== session) return;
+
           updateAuthButton(trigger, session);
           updateSignedInView(modal, session, trigger);
           notifyAuthSubscribers();
         });
-
-        updateSignedInView(modal, authState.session, trigger);
-        notifyAuthSubscribers();
       })
       .catch(() => {
         authState.loading = false;
@@ -253,6 +284,43 @@
         updateAuthButton(trigger, null);
         notifyAuthSubscribers();
       });
+  }
+
+  async function loadFirebaseClient(config) {
+    const [appApi, authApi, dbApi] = await Promise.all([
+      import(`${FIREBASE_SDK_URL}firebase-app.js`),
+      import(`${FIREBASE_SDK_URL}firebase-auth.js`),
+      import(`${FIREBASE_SDK_URL}firebase-firestore-lite.js`)
+    ]);
+    const app = appApi.initializeApp(config.firebase);
+    return {
+      auth: authApi.getAuth(app),
+      db: dbApi.getFirestore(app),
+      authApi,
+      dbApi
+    };
+  }
+
+  // Accounts with an unconfirmed email are treated as signed out.
+  function createSession(user) {
+    if (!user || !user.emailVerified) return null;
+    return {
+      user: {
+        id: user.uid,
+        email: user.email || "",
+        user_metadata: { full_name: user.displayName || "" }
+      }
+    };
+  }
+
+  function clearLocalTeacherData() {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(LOCAL_DATA_PREFIX))
+      .forEach((key) => localStorage.removeItem(key));
+  }
+
+  function isSpanishPage() {
+    return (document.documentElement.lang || "").toLowerCase().startsWith("es");
   }
 
   function getOrCreateNavActions(navbar) {
@@ -276,10 +344,8 @@
     modal.className = "auth-modal";
     modal.hidden = true;
 
-    const googleBtn = renderProviderButton("google", text.google, providerConfig.google, configured);
-    const microsoftBtn = renderProviderButton("azure", text.microsoft, providerConfig.microsoft, configured);
-    const hasOAuth = configured && (providerConfig.google || providerConfig.microsoft);
-    const divider = hasOAuth
+    const googleBtn = providerConfig.google ? renderGoogleButton(configured) : "";
+    const divider = googleBtn
       ? `<div class="auth-divider"><span>${text.orDivider}</span></div>`
       : "";
 
@@ -318,7 +384,6 @@
         <div data-auth-forms>
           <div class="auth-actions-stack">
             ${googleBtn}
-            ${microsoftBtn}
           </div>
 
           ${divider}
@@ -350,7 +415,7 @@
             </div>
             <div class="auth-input-group">
               <label for="authSignupPassword">${text.passwordLabel}</label>
-              <input id="authSignupPassword" type="password" placeholder="${text.passwordNewPlaceholder}" autocomplete="new-password" minlength="6" ${configured ? "" : "disabled"} required>
+              <input id="authSignupPassword" type="password" placeholder="${text.passwordNewPlaceholder}" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" ${configured ? "" : "disabled"} required>
             </div>
             <button type="submit" class="btn btn-primary" ${configured ? "" : "disabled"}>${text.signUpButton}</button>
           </form>
@@ -371,6 +436,14 @@
         <p class="auth-message" data-auth-message aria-live="polite"></p>
 
         <button type="button" class="btn btn-secondary auth-signout" data-auth-signout hidden>${text.signOut}</button>
+
+        <div class="auth-delete" data-auth-delete-box hidden>
+          <button type="button" class="auth-text-link auth-delete-link" data-auth-delete>${text.deleteAccount}</button>
+          <div data-auth-delete-confirm hidden>
+            <p>${text.deleteWarning}</p>
+            <button type="button" class="btn auth-delete-btn" data-auth-delete-yes>${text.deleteConfirm}</button>
+          </div>
+        </div>
       </div>
     `;
 
@@ -378,13 +451,10 @@
     return modal;
   }
 
-  function renderProviderButton(provider, label, enabled, configured) {
-    const disabled = !configured || !enabled;
-    const suffix = configured && !enabled ? ` <span>${text.comingSoon}</span>` : "";
-    const icon = provider === "google" ? googleIcon() : microsoftIcon();
+  function renderGoogleButton(configured) {
     return `
-      <button type="button" class="btn btn-light btn-provider" data-auth-provider="${provider}" ${disabled ? "disabled" : ""}>
-        ${icon}<span>${label}${suffix}</span>
+      <button type="button" class="btn btn-light btn-provider" data-auth-google ${configured ? "" : "disabled"}>
+        ${googleIcon()}<span>${text.google}</span>
       </button>
     `;
   }
@@ -395,15 +465,6 @@
       <path d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" fill="#34A853"/>
       <path d="M3.964 10.706A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.706V4.962H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.038l3.007-2.332z" fill="#FBBC05"/>
       <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.962L3.964 7.294C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
-    </svg>`;
-  }
-
-  function microsoftIcon() {
-    return `<svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="1" y="1" width="7.5" height="7.5" fill="#F25022"/>
-      <rect x="9.5" y="1" width="7.5" height="7.5" fill="#7FBA00"/>
-      <rect x="1" y="9.5" width="7.5" height="7.5" fill="#00A4EF"/>
-      <rect x="9.5" y="9.5" width="7.5" height="7.5" fill="#FFB900"/>
     </svg>`;
   }
 
@@ -430,20 +491,26 @@
       showAuthMessage(modal, "");
     });
 
-    // OAuth providers
-    modal.querySelectorAll("[data-auth-provider]").forEach((button) => {
-      button.addEventListener("click", async () => {
-        if (!authState.client || button.disabled) return;
-        const provider = button.dataset.authProvider;
-        const oauthOptions = { redirectTo: getRedirectUrl(config) };
-        if (provider === "azure") oauthOptions.scopes = "openid profile email User.Read";
-        const { error } = await authState.client.auth.signInWithOAuth({
-          provider,
-          options: oauthOptions
-        });
-        if (error) showAuthMessage(modal, getAuthErrorMessage(error), "error");
+    // Google
+    const googleButton = modal.querySelector("[data-auth-google]");
+    if (googleButton) {
+      googleButton.addEventListener("click", async () => {
+        if (!authState.client) {
+          showAuthMessage(modal, authState.loading ? text.authLoading : text.error, "error");
+          return;
+        }
+        const { auth, authApi } = authState.client;
+        const provider = new authApi.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        showAuthMessage(modal, "");
+        try {
+          await authApi.signInWithPopup(auth, provider);
+          closeModal(modal);
+        } catch (err) {
+          if (!isCancelledPopup(err)) showAuthMessage(modal, getAuthErrorMessage(err), "error");
+        }
       });
-    });
+    }
 
     // Sign in form
     modal.querySelector("[data-auth-signin-form]").addEventListener("submit", async (e) => {
@@ -459,14 +526,17 @@
       setButtonLoading(btn, text.signingIn);
       showAuthMessage(modal, "");
       try {
-        const { error } = await withTimeout(
-          authState.client.auth.signInWithPassword({ email, password }),
+        const { auth, authApi } = authState.client;
+        const { user } = await withTimeout(
+          authApi.signInWithEmailAndPassword(auth, email, password),
           15000
         );
-        if (error) {
-          showAuthMessage(modal, getAuthErrorMessage(error), "error");
-        } else {
+        if (user.emailVerified) {
           closeModal(modal);
+        } else {
+          const sent = await sendVerificationEmail(authState.client, user);
+          await authApi.signOut(auth);
+          showAuthMessage(modal, sent ? text.emailNotVerified : text.emailNotVerifiedWait, "error");
         }
       } catch (err) {
         showAuthMessage(modal, getAuthErrorMessage(err), "error");
@@ -489,17 +559,16 @@
       setButtonLoading(btn, text.signingUp);
       showAuthMessage(modal, "");
       try {
-        const { data, error } = await withTimeout(
-          authState.client.auth.signUp({ email, password }),
+        const { auth, authApi } = authState.client;
+        const { user } = await withTimeout(
+          authApi.createUserWithEmailAndPassword(auth, email, password),
           15000
         );
-        if (error) {
-          showAuthMessage(modal, getAuthErrorMessage(error), "error");
-        } else if (data.session) {
-          closeModal(modal);
-        } else {
-          showAuthMessage(modal, text.checkEmailConfirm, "success");
-        }
+        const sent = await sendVerificationEmail(authState.client, user);
+        await authApi.signOut(auth);
+        modal.querySelector("#authSignupPassword").value = "";
+        // If the email could not be sent, signing in sends it again.
+        showAuthMessage(modal, sent ? text.checkEmailConfirm : text.error, sent ? "success" : "error");
       } catch (err) {
         showAuthMessage(modal, getAuthErrorMessage(err), "error");
       } finally {
@@ -520,15 +589,13 @@
       setButtonLoading(btn, text.sending);
       showAuthMessage(modal, "");
       try {
-        const { error } = await withTimeout(
-          authState.client.auth.signInWithOtp({
-            email,
-            options: { emailRedirectTo: getRedirectUrl(config) }
-          }),
+        const { auth, authApi } = authState.client;
+        await withTimeout(
+          authApi.sendPasswordResetEmail(auth, email, { url: getPageUrl() }),
           15000
         );
-        showAuthMessage(modal, error ? getAuthErrorMessage(error) : text.checkEmail, error ? "error" : "success");
-        if (!error) modal.querySelector("#authForgotEmail").value = "";
+        showAuthMessage(modal, text.checkEmail, "success");
+        modal.querySelector("#authForgotEmail").value = "";
       } catch (err) {
         showAuthMessage(modal, getAuthErrorMessage(err), "error");
       } finally {
@@ -560,12 +627,47 @@
     // Sign out
     modal.querySelector("[data-auth-signout]").addEventListener("click", async () => {
       if (!authState.client) return;
-      await authState.client.auth.signOut();
-      authState.session = null;
-      updateAuthButton(trigger, null);
-      updateSignedInView(modal, null, trigger);
-      notifyAuthSubscribers();
+      // onAuthStateChanged clears this browser's saved data and reloads the page.
+      await authState.client.authApi.signOut(authState.client.auth);
     });
+
+    // Delete account
+    const deleteConfirm = modal.querySelector("[data-auth-delete-confirm]");
+    modal.querySelector("[data-auth-delete]").addEventListener("click", () => {
+      deleteConfirm.hidden = !deleteConfirm.hidden;
+      showAuthMessage(modal, "");
+    });
+    modal.querySelector("[data-auth-delete-yes]").addEventListener("click", async (e) => {
+      if (!authState.client || !authState.session) return;
+      const user = authState.client.auth.currentUser;
+      if (Date.now() - Date.parse(user.metadata.lastSignInTime) > RECENT_SIGN_IN_MS) {
+        showAuthMessage(modal, text.deleteNeedsSignIn, "error");
+        return;
+      }
+
+      const btn = e.currentTarget;
+      setButtonLoading(btn, text.deleting);
+      try {
+        await deleteTeacherData(authState);
+        await user.delete();
+      } catch (err) {
+        showAuthMessage(modal, getAuthErrorMessage(err), "error");
+        resetButton(btn, text.deleteConfirm);
+      }
+    });
+  }
+
+  async function sendVerificationEmail({ authApi }, user) {
+    try {
+      await authApi.sendEmailVerification(user, { url: getPageUrl() });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isCancelledPopup(error) {
+    return ["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(error && error.code);
   }
 
   // ─── Tab helpers ───────────────────────────────────────────────────────────
@@ -613,39 +715,18 @@
     return Boolean(
       config &&
       config.enabled &&
-      config.supabaseUrl &&
-      config.supabaseAnonKey &&
-      !String(config.supabaseUrl).includes("YOUR_") &&
-      !String(config.supabaseAnonKey).includes("YOUR_")
+      config.firebase &&
+      config.firebase.apiKey &&
+      config.firebase.projectId
     );
   }
 
   function getProviderConfig(config) {
     const providers = config && config.providers ? config.providers : {};
-    return {
-      google: providers.google === true,
-      microsoft: providers.microsoft === true || providers.azure === true
-    };
+    return { google: providers.google === true };
   }
 
-  async function finishAuthRedirect(authState) {
-    if (!authState.client) return;
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    if (!code) return;
-    try {
-      await authState.client.auth.exchangeCodeForSession(code);
-      params.delete("code");
-      const cleanQuery = params.toString();
-      const cleanUrl = window.location.pathname + (cleanQuery ? `?${cleanQuery}` : "") + window.location.hash;
-      window.history.replaceState({}, document.title, cleanUrl);
-    } catch (_) {
-      // Supabase may have already processed the code; getSession still runs next.
-    }
-  }
-
-  function getRedirectUrl(config) {
-    if (config.redirectTo) return config.redirectTo;
+  function getPageUrl() {
     return window.location.origin + window.location.pathname;
   }
 
@@ -668,33 +749,43 @@
 
   // ─── Teacher profile ───────────────────────────────────────────────────────
 
+  // Firestore layout: users/{uid} is the profile and
+  // users/{uid}/settings/{toolKey}__{settingKey} holds each saved setting.
+
+  function getProfileRef(authState) {
+    const { db, dbApi } = authState.client;
+    return dbApi.doc(db, "users", authState.session.user.id);
+  }
+
+  function getSettingRef(authState, toolKey, settingKey) {
+    const { db, dbApi } = authState.client;
+    return dbApi.doc(db, "users", authState.session.user.id, "settings", `${toolKey}__${settingKey}`);
+  }
+
   async function loadTeacherProfile(authState) {
     if (!authState.client || !authState.session) return;
-    const { data, error } = await authState.client
-      .from("teacher_profiles")
-      .select("title,name,display_name,preferred_language")
-      .eq("id", authState.session.user.id)
-      .maybeSingle();
-    if (!error && data && data.name) {
-      saveTeacherDisplayName({ title: data.title || "", name: data.name });
+    try {
+      const snapshot = await authState.client.dbApi.getDoc(getProfileRef(authState));
+      const profile = snapshot.data();
+      if (profile && profile.name) {
+        saveTeacherDisplayName({ title: profile.title || "", name: profile.name });
+      }
+    } catch (_) {
+      // The profile is only a display name; the tools work without it.
     }
   }
 
   async function saveTeacherProfile(authState, profile) {
     if (!authState.client || !authState.session) return { error: new Error("Not signed in") };
-    const title = profile.title || "";
-    const name = profile.name || "";
-    const displayName = [title, name].filter(Boolean).join(" ");
     try {
-      return await authState.client.from("teacher_profiles").upsert({
-        id: authState.session.user.id,
-        email: authState.session.user.email,
-        title,
-        name,
-        display_name: displayName,
-        preferred_language: document.documentElement.lang || "en",
-        updated_at: new Date().toISOString()
+      const { dbApi } = authState.client;
+      await dbApi.setDoc(getProfileRef(authState), {
+        title: profile.title || "",
+        name: profile.name || "",
+        language: isSpanishPage() ? "es" : "en",
+        updatedAt: dbApi.serverTimestamp()
       });
+      return { error: null };
     } catch (err) {
       return { error: err };
     }
@@ -703,14 +794,8 @@
   async function getToolSetting(authState, toolKey, settingKey) {
     if (!authState.client || !authState.session) return { data: null, error: new Error("Not signed in") };
     try {
-      const { data, error } = await authState.client
-        .from("teacher_tool_settings")
-        .select("data")
-        .eq("user_id", authState.session.user.id)
-        .eq("tool_key", toolKey)
-        .eq("setting_key", settingKey)
-        .maybeSingle();
-      return { data: data ? data.data : null, error };
+      const snapshot = await authState.client.dbApi.getDoc(getSettingRef(authState, toolKey, settingKey));
+      return { data: snapshot.exists() ? JSON.parse(snapshot.data().payload) : null, error: null };
     } catch (err) {
       return { data: null, error: err };
     }
@@ -719,16 +804,24 @@
   async function saveToolSetting(authState, toolKey, settingKey, data) {
     if (!authState.client || !authState.session) return { error: new Error("Not signed in") };
     try {
-      return await authState.client.from("teacher_tool_settings").upsert({
-        user_id: authState.session.user.id,
-        tool_key: toolKey,
-        setting_key: settingKey,
-        data,
-        updated_at: new Date().toISOString()
-      }, { onConflict: "user_id,tool_key,setting_key" });
+      const { dbApi } = authState.client;
+      await dbApi.setDoc(getSettingRef(authState, toolKey, settingKey), {
+        payload: JSON.stringify(data),
+        updatedAt: dbApi.serverTimestamp()
+      });
+      return { error: null };
     } catch (err) {
       return { error: err };
     }
+  }
+
+  async function deleteTeacherData(authState) {
+    const { db, dbApi } = authState.client;
+    const settings = await dbApi.getDocs(
+      dbApi.collection(db, "users", authState.session.user.id, "settings")
+    );
+    await Promise.all(settings.docs.map((item) => dbApi.deleteDoc(item.ref)));
+    await dbApi.deleteDoc(getProfileRef(authState));
   }
 
   // ─── UI update helpers ─────────────────────────────────────────────────────
@@ -749,6 +842,8 @@
     const displayForm = modal.querySelector("[data-auth-display-form]");
     const authForms = modal.querySelector("[data-auth-forms]");
     const intro = modal.querySelector(".auth-intro");
+    const deleteBox = modal.querySelector("[data-auth-delete-box]");
+    deleteBox.hidden = !session;
 
     if (!session) {
       userBox.hidden = true;
@@ -763,7 +858,14 @@
     hydrateTeacherDisplayForm(modal, session);
     const email = session && session.user ? session.user.email || "" : "";
     userBox.hidden = false;
-    userBox.innerHTML = `<span>${text.signedIn}: <strong>${getTeacherDisplayName(session)}</strong></span>${email ? `<span class="auth-user-email">${email}</span>` : ""}`;
+    userBox.innerHTML = `<span>${text.signedIn}: <strong data-auth-user-name></strong></span>`;
+    userBox.querySelector("[data-auth-user-name]").textContent = getTeacherDisplayName(session);
+    if (email) {
+      const emailEl = document.createElement("span");
+      emailEl.className = "auth-user-email";
+      emailEl.textContent = email;
+      userBox.appendChild(emailEl);
+    }
     signOutBtn.hidden = false;
     displayForm.hidden = false;
     if (authForms) authForms.hidden = true;
@@ -827,9 +929,22 @@
   }
 
   function getAuthErrorMessage(error) {
-    if (!error || !error.message) return text.error;
-    if (error.name === "TimeoutError") return text.requestTimeout;
-    return `${text.authErrorPrefix} ${error.message}`;
+    if (error && error.name === "TimeoutError") return text.requestTimeout;
+    const messages = {
+      "auth/invalid-credential": text.errors.invalidCredentials,
+      "auth/wrong-password": text.errors.invalidCredentials,
+      "auth/user-not-found": text.errors.invalidCredentials,
+      "auth/email-already-in-use": text.errors.emailInUse,
+      "auth/invalid-email": text.errors.invalidEmail,
+      "auth/weak-password": text.errors.weakPassword,
+      "auth/password-does-not-meet-requirements": text.errors.weakPassword,
+      "auth/too-many-requests": text.errors.tooManyRequests,
+      "auth/popup-blocked": text.errors.popupBlocked,
+      "auth/network-request-failed": text.errors.network,
+      "auth/user-disabled": text.errors.userDisabled,
+      "auth/requires-recent-login": text.deleteNeedsSignIn
+    };
+    return messages[error && error.code] || text.error;
   }
 
   function withTimeout(promise, timeoutMs) {

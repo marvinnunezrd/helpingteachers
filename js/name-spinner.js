@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function applyNameList(state) {
-    if (!state || !Array.isArray(state.names) || state.names.length === 0) return false;
+    if (!state || !Array.isArray(state.names)) return false;
     rowsContainer.innerHTML = "";
     state.names.forEach(name => addRow(name));
     ensureEmptyRowAtEnd();

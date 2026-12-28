@@ -47,6 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let usedNumbers = new Set();
   const RANDOM_STORAGE_KEY = "helpingTeachers.randomNumber.settings";
   let randomSaveTimer = null;
+  let cloudLoaded = false;
 
 
   function getRandomSettings() {
@@ -86,7 +87,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadCloudRandomSettings() {
-    if (!window.HelpingTeachersAuth || !window.HelpingTeachersAuth.isSignedIn()) return;
+    if (!window.HelpingTeachersAuth || !window.HelpingTeachersAuth.isSignedIn() || cloudLoaded) return;
+    cloudLoaded = true;
     const { data, error } = await window.HelpingTeachersAuth.getToolSetting("random-number", "settings");
     if (!error && data && applyRandomSettings(data)) localStorage.setItem(RANDOM_STORAGE_KEY, JSON.stringify(data));
   }
@@ -160,6 +162,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     resultEl.textContent = GENERATING_MESSAGE;
+    generateBtn.disabled = true;
 
     setTimeout(() => {
       let generatedNumber;
@@ -180,6 +183,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       animateResult(generatedNumber);
       renderHistory();
+      generateBtn.disabled = false;
     }, 500);
   }
 

@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Helping Teachers: each teacher can only read and write their own data.
+//   users/{uid}                    -> teacher profile
+//   users/{uid}/settings/{toolKey} -> saved lists and tool settings
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isOwner(uid) && request.auth.token.email_verified == true;
+    }
+
+    function validText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isVerifiedOwner(uid)
+        && request.resource.data.keys().hasOnly(['title', 'name', 'language', 'updatedAt'])
+        && validText(request.resource.data.title, 20)
+        && validText(request.resource.data.name, 80)
+        && validText(request.resource.data.language, 10)
+        && request.resource.data.updatedAt == request.time;
+
+      match /settings/{settingId} {
+        allow read, delete: if isOwner(uid);
+        // "payload" is the tool setting as JSON text, up to 200,000 characters.
+        allow create, update: if isVerifiedOwner(uid)
+          && settingId.matches('^[a-z0-9-]{1,40}__[a-z0-9-]{1,40}$')
+          && request.resource.data.keys().hasOnly(['payload', 'updatedAt'])
+          && validText(request.resource.data.payload, 200000)
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

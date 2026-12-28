@@ -34,6 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let stream = null;
   let isMonitoring = false;
   let lastAlertTime = 0;
+  let cloudLoaded = false;
   const NOISE_STORAGE_KEY = "helpingTeachers.noiseMeter.settings";
 
 
@@ -64,7 +65,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadCloudNoiseSettings() {
-    if (!window.HelpingTeachersAuth || !window.HelpingTeachersAuth.isSignedIn()) return;
+    if (!window.HelpingTeachersAuth || !window.HelpingTeachersAuth.isSignedIn() || cloudLoaded) return;
+    cloudLoaded = true;
     const { data, error } = await window.HelpingTeachersAuth.getToolSetting("noise-meter", "settings");
     if (!error && data && applyNoiseSettings(data)) localStorage.setItem(NOISE_STORAGE_KEY, JSON.stringify(data));
   }

@@ -1,0 +1,13 @@
+# Private or local files. This repository is public.
+*.docx
+*.xlsx
+*.pdf
+output/
+.claude/
+_to_delete/
+.env*
+node_modules/
+.firebase/
+*-debug.log
+.DS_Store
+Thumbs.db

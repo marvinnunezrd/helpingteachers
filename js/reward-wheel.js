@@ -342,7 +342,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return `${color} ${start}deg ${end}deg`;
     });
 
-    wheel.style.background = `conic-gradient(from -90deg, ${gradientParts.join(", ")})`;
+    wheel.style.background = `conic-gradient(${gradientParts.join(", ")})`;
 
     rewards.forEach((reward, index) => {
       const label = document.createElement("div");
@@ -357,8 +357,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       label.innerHTML = `
         <span class="wheel-label-icon">${icon}</span>
-        <span class="wheel-label-text">${reward}</span>
+        <span class="wheel-label-text"></span>
       `;
+      label.querySelector(".wheel-label-text").textContent = reward;
 
       wheel.appendChild(label);
     });
@@ -370,14 +371,12 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    historyEl.innerHTML = history
-      .slice()
-      .reverse()
-      .map(reward => {
-        const icon = getRewardIcon(reward);
-        return `<span class="history-chip">${icon} ${reward}</span>`;
-      })
-      .join("");
+    historyEl.replaceChildren(...history.slice().reverse().map(reward => {
+      const chip = document.createElement("span");
+      chip.className = "history-chip";
+      chip.textContent = `${getRewardIcon(reward)} ${reward}`;
+      return chip;
+    }));
   }
 
   function showMessage(message) {
@@ -392,7 +391,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     void resultEl.offsetWidth;
 
-    resultEl.innerHTML = `${icon} ${reward}`;
+    resultEl.textContent = `${icon} ${reward}`;
     resultEl.classList.add("reward-animate");
   }
 
@@ -404,10 +403,9 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadSavedRewards() {
     if (!window.HelpingTeachersAuth || !authContext || !authContext.signedIn || loadedSavedRewards) return;
 
+    loadedSavedRewards = true;
     setSyncStatus(SYNC_LOADING);
     const { data, error } = await window.HelpingTeachersAuth.getToolSetting("reward-wheel", "rewards");
-
-    loadedSavedRewards = true;
 
     if (error) {
       setSyncStatus(SYNC_READY);
@@ -450,7 +448,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function handleAuthContext(context) {
     authContext = context;
-    loadedSavedRewards = false;
 
     if (!context || !context.signedIn) {
       setSaveEnabled(false);
@@ -478,9 +475,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const selectedIndex = Math.floor(Math.random() * total);
     const angle = 360 / total;
     const selectedCenterAngle = selectedIndex * angle + angle / 2;
-    const rotationToSelected = FULL_SPINS * 360 - selectedCenterAngle;
 
-    currentRotation += rotationToSelected;
+    // Start from the last full turn so the pointer always stops mid-slice.
+    const fullTurns = Math.ceil(currentRotation / 360) + FULL_SPINS;
+    currentRotation = fullTurns * 360 - selectedCenterAngle;
 
     wheel.style.transform = `rotate(${currentRotation}deg)`;
 

@@ -241,7 +241,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function applyClassList(state) {
-    if (!state || !Array.isArray(state.names) || state.names.length === 0) return false;
+    if (!state || !Array.isArray(state.names)) return false;
     rowsContainer.innerHTML = "";
     state.names.forEach(function (name) {
       addRow(name);
