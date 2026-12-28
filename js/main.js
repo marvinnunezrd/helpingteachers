@@ -258,6 +258,10 @@
         client.auth.languageCode = isSpanishPage() ? "es" : "en";
 
         client.authApi.onAuthStateChanged(client.auth, async (user) => {
+          // Some browsers block localStorage while a script from another domain is
+          // calling (here, Firebase), and nothing would be cleared. Step out first.
+          await null;
+
           const previousUserId = authState.session
             ? authState.session.user.id
             : localStorage.getItem(LOCAL_OWNER_KEY);
