@@ -99,6 +99,21 @@ document.addEventListener("DOMContentLoaded", function () {
   let cloudLoaded = false;
   let lastTeams = null;
 
+  const classList = window.HelpingTeachersClassList.create({
+    panel: card.querySelector(".name-spinner-builder-panel"),
+    pasteInput: pasteNamesInput,
+    importBtn: importNamesBtn,
+    getEntries: getNames,
+    onSwitch: replaceList,
+    onFill: replaceList
+  });
+
+  function replaceList(entries) {
+    showEntries(entries);
+    showMessage(text.ready);
+    saveState();
+  }
+
   function escapeAttribute(value) {
     return String(value)
       .replaceAll("&", "&amp;")
@@ -113,13 +128,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function createRow(value = "") {
     const row = document.createElement("div");
+    const label = classList.fieldLabel() || text.studentName;
     row.className = "name-list-row";
     row.innerHTML = `
       <input
         type="text"
         class="student-name-input"
-        aria-label="${text.studentName}"
-        placeholder="${text.studentName}"
+        inputmode="${classList.inputMode()}"
+        aria-label="${label}"
+        placeholder="${label}"
         value="${escapeAttribute(value)}"
       />
       <button type="button" class="student-remove-btn" aria-label="${text.removeStudent}">x</button>
@@ -130,7 +147,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function renumberRows() {
     getRows().forEach(function (row, index) {
       const input = row.querySelector(".student-name-input");
-      input.setAttribute("aria-label", `${text.studentName} ${index + 1}`);
+      input.setAttribute("aria-label", `${classList.fieldLabel() || text.studentName} ${index + 1}`);
     });
   }
 
@@ -190,10 +207,6 @@ document.addEventListener("DOMContentLoaded", function () {
     };
   }
 
-  function getClassListState() {
-    return { names: getNames() };
-  }
-
   function updateStudentCount() {
     const count = getNames().length;
     studentCountBadge.textContent =
@@ -241,14 +254,20 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function applyClassList(state) {
-    if (!state || !Array.isArray(state.names)) return false;
+    const entries = classList.load(state);
+    if (!entries) return false;
+    showEntries(entries);
+    classList.checkRepeated();
+    return true;
+  }
+
+  function showEntries(entries) {
     rowsContainer.innerHTML = "";
-    state.names.forEach(function (name) {
-      addRow(name);
+    entries.forEach(function (entry) {
+      addRow(entry);
     });
     ensureEmptyRowAtEnd();
     updateTeamOptions();
-    return true;
   }
 
   function applyTeamState(state) {
@@ -265,7 +284,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function saveState() {
-    const classListState = getClassListState();
+    const classListState = classList.getState();
     const teamState = getTeamState();
     localStorage.setItem(CLASS_LIST_STORAGE_KEY, JSON.stringify(classListState));
     localStorage.setItem(TEAM_GENERATOR_STORAGE_KEY, JSON.stringify(teamState));
@@ -378,7 +397,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const teamList = document.createElement("ul");
       team.forEach(function (student) {
         const listItem = document.createElement("li");
-        listItem.textContent = student;
+        listItem.textContent = classList.format(student);
         teamList.appendChild(listItem);
       });
 
@@ -414,12 +433,13 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function importNames() {
-    const names = pasteNamesInput.value.split("\n").map(name => name.trim()).filter(Boolean);
+    const names = classList.parse(pasteNamesInput.value);
     if (!names.length) {
       pasteNamesInput.focus();
       return;
     }
-    applyClassList({ names });
+    showEntries(names);
+    classList.checkRepeated();
     pasteNamesInput.value = "";
     pasteListPanel.hidden = true;
     showMessage(text.ready);
@@ -451,6 +471,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (event.target.classList.contains("student-name-input")) {
       ensureEmptyRowAtEnd();
       updateTeamOptions();
+      classList.checkRepeated();
       saveState();
     }
   });
@@ -464,6 +485,7 @@ document.addEventListener("DOMContentLoaded", function () {
     ensureEmptyRowAtEnd();
     renumberRows();
     updateTeamOptions();
+    classList.checkRepeated();
     saveState();
   });
 
@@ -506,6 +528,7 @@ document.addEventListener("DOMContentLoaded", function () {
     teamCountSelect.value = "2";
     showMessage(text.ready);
     updateTeamOptions();
+    classList.checkRepeated();
     saveState();
     const firstInput = rowsContainer.querySelector(".student-name-input");
     if (firstInput) firstInput.focus();

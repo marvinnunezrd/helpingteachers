@@ -1,6 +1,9 @@
 (function () {
   const TEACHER_NAME_KEY = "helpingTeachersTeacherName";
   const LOCAL_DATA_PREFIX = "helpingTeachers";
+  // Teacher whose lists are saved in this browser. Starts with the prefix above
+  // so it is removed together with them.
+  const LOCAL_OWNER_KEY = "helpingTeachers.owner";
   const FIREBASE_SDK_URL = "https://www.gstatic.com/firebasejs/13.5.1/";
   const MIN_PASSWORD_LENGTH = 8;
   // Firebase only lets a teacher delete the account shortly after signing in.
@@ -255,17 +258,21 @@
         client.auth.languageCode = isSpanishPage() ? "es" : "en";
 
         client.authApi.onAuthStateChanged(client.auth, async (user) => {
-          const previousUserId = authState.session ? authState.session.user.id : null;
+          const previousUserId = authState.session
+            ? authState.session.user.id
+            : localStorage.getItem(LOCAL_OWNER_KEY);
           const session = createSession(user);
 
           // Signing out (here or in another tab) must not leave a teacher's
-          // lists on a shared computer, so clear them and start clean.
+          // lists on a shared computer, so clear them and start clean. The saved
+          // owner covers sessions that ended while this page was not running.
           if (previousUserId && (!session || session.user.id !== previousUserId)) {
             clearLocalTeacherData();
             window.location.reload();
             return;
           }
 
+          if (session) localStorage.setItem(LOCAL_OWNER_KEY, session.user.id);
           authState.session = session;
           authState.loading = false;
           await loadTeacherProfile(authState);

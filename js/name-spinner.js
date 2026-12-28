@@ -74,6 +74,21 @@ document.addEventListener("DOMContentLoaded", function () {
   let saveTimer = null;
   let cloudLoaded = false;
 
+  const classList = window.HelpingTeachersClassList.create({
+    panel: card.querySelector(".name-spinner-builder-panel"),
+    pasteInput: pasteNamesInput,
+    importBtn: importNamesBtn,
+    getEntries: getNames,
+    onSwitch: replaceList,
+    onFill: replaceList
+  });
+
+  function replaceList(entries) {
+    showEntries(entries);
+    resetResult();
+    saveNameList();
+  }
+
   function escapeAttribute(value) {
     return String(value)
       .replaceAll("&", "&amp;")
@@ -90,14 +105,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function createRow(value = "") {
     const row = document.createElement("div");
+    const label = classList.fieldLabel() || text.studentName;
     row.className = "name-list-row";
 
     row.innerHTML = `
       <input
         type="text"
         class="student-name-input"
-        aria-label="${text.studentName}"
-        placeholder="${text.studentName}"
+        inputmode="${classList.inputMode()}"
+        aria-label="${label}"
+        placeholder="${label}"
         value="${escapeAttribute(value)}"
       />
 
@@ -119,7 +136,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
       input.setAttribute(
         "aria-label",
-        `${text.studentName} ${index + 1}`
+        `${classList.fieldLabel() || text.studentName} ${index + 1}`
       );
     });
   }
@@ -159,7 +176,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
   function saveNameList() {
-    const state = { names: getNames() };
+    const state = classList.getState();
     localStorage.setItem(CLASS_LIST_STORAGE_KEY, JSON.stringify(state));
     localStorage.setItem(NAME_SPINNER_STORAGE_KEY, JSON.stringify(state));
     window.clearTimeout(saveTimer);
@@ -171,12 +188,25 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function applyNameList(state) {
-    if (!state || !Array.isArray(state.names)) return false;
+    const entries = classList.load(state);
+    if (!entries) return false;
+    showEntries(entries);
+    classList.checkRepeated();
+    return true;
+  }
+
+  function showEntries(entries) {
     rowsContainer.innerHTML = "";
-    state.names.forEach(name => addRow(name));
+    entries.forEach(entry => addRow(entry));
     ensureEmptyRowAtEnd();
     updateStudentCount();
-    return true;
+  }
+
+  function resetResult() {
+    recentPicks = [];
+    renderRecentPicks();
+    result.classList.remove("winner");
+    showMessage(text.ready);
   }
 
   function loadLocalNameList() {
@@ -221,7 +251,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     result.classList.add("winner");
 
-    showMessage("🎉 " + name);
+    showMessage("🎉 " + classList.format(name));
 
     addRecentPick(name);
   }
@@ -246,7 +276,7 @@ document.addEventListener("DOMContentLoaded", function () {
     recentPicks.forEach(function (name) {
       const item = document.createElement("span");
       item.className = "recent-pick-item";
-      item.textContent = name;
+      item.textContent = classList.format(name);
       recentPicksList.appendChild(item);
     });
   }
@@ -263,6 +293,7 @@ document.addEventListener("DOMContentLoaded", function () {
     addStudentBtn.disabled = disabled;
     pasteListToggleBtn.disabled = disabled;
     clearBtn.disabled = disabled;
+    classList.setDisabled(disabled);
   }
 
   function spin() {
@@ -273,7 +304,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const names = getNames();
 
     if (names.length === 0) {
-      showMessage(text.empty);
+      showMessage(classList.emptyMessage() || text.empty);
 
       const firstInput = rowsContainer.querySelector(
         ".student-name-input"
@@ -297,7 +328,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const maxSpins = 28;
 
     const spinInterval = setInterval(function () {
-      showMessage(pickRandomName(names));
+      showMessage(classList.format(pickRandomName(names)));
       counter++;
 
       if (counter >= maxSpins) {
@@ -364,32 +395,20 @@ document.addEventListener("DOMContentLoaded", function () {
       firstInput.focus();
     }
 
+    classList.checkRepeated();
     saveNameList();
   }
 
   function importNames() {
-    const names = pasteNamesInput.value
-      .split("\n")
-      .map(function (name) {
-        return name.trim();
-      })
-      .filter(function (name) {
-        return name.length > 0;
-      });
+    const names = classList.parse(pasteNamesInput.value);
 
     if (!names.length) {
       pasteNamesInput.focus();
       return;
     }
 
-    rowsContainer.innerHTML = "";
-
-    names.forEach(function (name) {
-      addRow(name);
-    });
-
-    ensureEmptyRowAtEnd();
-    updateStudentCount();
+    showEntries(names);
+    classList.checkRepeated();
 
     pasteNamesInput.value = "";
     pasteListPanel.hidden = true;
@@ -403,6 +422,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (event.target.classList.contains("student-name-input")) {
       ensureEmptyRowAtEnd();
       updateStudentCount();
+      classList.checkRepeated();
       saveNameList();
     }
   });
@@ -427,6 +447,7 @@ document.addEventListener("DOMContentLoaded", function () {
     ensureEmptyRowAtEnd();
     renumberRows();
     updateStudentCount();
+    classList.checkRepeated();
     saveNameList();
   });
 

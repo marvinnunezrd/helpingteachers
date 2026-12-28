@@ -617,7 +617,8 @@ a { color: inherit; text-decoration: none; }
 .auth-message-error   { color: #dc2626; }
 
 /* Hide modal intro when signed in (set by JS) */
-.auth-intro[hidden] { display: none; }
+.auth-intro[hidden],
+.auth-user[hidden] { display: none; }
 
 @media (max-width: 720px) {
   .nav-actions {
@@ -1292,6 +1293,107 @@ h1 {
 .name-list-row input:disabled {
   opacity: 0.65;
   cursor: not-allowed;
+}
+
+/* Names or student numbers */
+
+.class-list-mode {
+  margin-top: 1.25rem;
+}
+
+.class-list-mode-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.class-list-mode-options legend {
+  margin-bottom: 0.6rem;
+  padding: 0;
+  color: #1e293b;
+  font-weight: 900;
+}
+
+.class-list-mode-options label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+
+.class-list-mode-options input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.class-list-mode-options span {
+  display: block;
+  padding: 0.75rem 1rem;
+  border: 2px solid #dbeafe;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #1e293b;
+  font-weight: 900;
+  text-align: center;
+}
+
+.class-list-mode-options input:checked + span {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.class-list-mode-options input:focus-visible + span {
+  outline: 4px solid #bfdbfe;
+}
+
+.class-list-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.class-list-range[hidden] {
+  display: none;
+}
+
+.class-list-mode .class-list-range label,
+.class-list-mode .class-list-mode-options label,
+.class-list-mode .class-list-range .btn {
+  margin: 0;
+}
+
+.class-list-range label {
+  color: #1e293b;
+  font-weight: 900;
+}
+
+.class-list-range input {
+  width: 76px;
+  min-height: 48px;
+  margin-left: 0.35rem;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid #dbeafe;
+  border-radius: 16px;
+  color: #1e293b;
+  font: inherit;
+  font-weight: 800;
+}
+
+.class-list-warning {
+  margin: 0.75rem 0 0;
+  color: #b91c1c;
+  font-weight: 800;
+}
+
+.class-list-warning:empty {
+  display: none;
 }
 
 /* Actions */
